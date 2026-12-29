@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import platform
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
+from homeassistant.loader import async_get_integration
 
 from .capabilities import (
     supports_app_launch,
@@ -29,11 +32,36 @@ async def async_get_config_entry_diagnostics(
     entry: EasyControlXConfigEntry,
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
-    status = async_redact_data(entry.runtime_data.coordinator.data, DIAGNOSTICS_REDACT)
+    integration = await async_get_integration(hass, "easycontrolx")
+    report: dict[str, Any] = {
+        "diagnostic_schema_version": 1,
+        "environment": {
+            "home_assistant_version": HA_VERSION,
+            "integration_version": integration.version,
+            "python_version": platform.python_version(),
+        },
+        "entry_state": entry.state.value,
+    }
+    if getattr(entry, "runtime_data", None) is None:
+        return {
+            **report,
+            "health": {"has_snapshot": False, "last_update_success": None},
+        }
+    status = async_redact_data(entry.runtime_data.coordinator.data or {}, DIAGNOSTICS_REDACT)
     capabilities = status.get("device", {}).get("capabilities", [])
     service_inventory = (status.get("serviceInventory", {}) or {}).get("services", [])
 
+    coordinator = entry.runtime_data.coordinator
+    error = coordinator.last_exception
+    interval = coordinator.update_interval
     return {
+        **report,
+        "health": {
+            "has_snapshot": coordinator.data is not None,
+            "last_update_success": coordinator.last_update_success,
+            "last_error_type": type(error).__name__ if error is not None else None,
+            "poll_interval_seconds": interval.total_seconds() if interval else None,
+        },
         "entry": async_redact_data(dict(entry.data), DIAGNOSTICS_REDACT),
         "options": async_redact_data(dict(entry.options), DIAGNOSTICS_REDACT),
         "status": status,

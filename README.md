@@ -120,3 +120,10 @@ approval. See [configuration and migration](docs/configuration.md).
 with the host platform and version, integration version, and the failed action.
 Include diagnostics only after reviewing them. Never post controller tokens,
 pairing codes, or screenshots containing private desktop content.
+
+### Support diagnostics
+
+Download diagnostics from the integration entry before reloading. The report shows
+software versions, the effective polling interval and the last update result. A cached
+snapshot can outlive a failed update. Error details are limited to the exception type.
+Review the report before sharing it.
